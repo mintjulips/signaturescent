@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find Your Scent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Karla:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: quiet, unhurried, gentle on the senses — the same calm as The Botanical.
+   IDEA: a botanist's specimen drawer; one plant per scent family, then a four-question consultation.
+   PICTURE: the illustrations, transparent on eggshell; one fills the side panel at each step.
+   COLOUR and TYPE: eggshell ground, tea-green rules, teal accents, blue-slate ink; Cormorant Garamond + Karla.
+   LAYOUT: home = tile grid; quiz + result = illustration panel beside one question, stacked on phones. */
+:root{
+  --eggshell:#faf3dd; --tea-green:#c8d5b9; --muted-teal:#8fc0a9; --tropical-teal:#68b0ab; --blue-slate:#696d7d;
+  --ink:#43475a; --panel:#f3ead0;
+  --serif:'Cormorant Garamond',Georgia,'Times New Roman',serif;
+  --sans:Karla,system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--eggshell);color:var(--ink);font:400 16px/1.55 var(--sans);overflow-x:clip}
+button{font-family:inherit;cursor:pointer}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME: scent tiles ============ -->
+<style>
+.top{max-width:1240px;margin:0 auto;padding:clamp(32px,5vw,72px) max(5vw,16px) 8px;display:flex;flex-wrap:wrap;gap:20px 40px;align-items:flex-end;justify-content:space-between}
+.top h1{margin:0;font:700 clamp(34px,4.6vw,52px)/1.05 var(--serif);text-wrap:balance;max-width:16ch}
+.top p{margin:16px 0 0;max-width:60ch;font-size:17px;color:var(--blue-slate)}
+.btn{min-height:52px;border-radius:26px;border:1.5px solid var(--ink);background:var(--ink);color:var(--eggshell);font:700 16px var(--sans);padding:0 28px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:focus-visible,.chip:focus-visible,.filter:focus-visible{outline:3px solid var(--tropical-teal);outline-offset:2px}
+.grid{max-width:1240px;margin:0 auto;padding:28px max(5vw,16px) clamp(48px,6vw,88px);display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(14px,2vw,24px);list-style:none}
+.grid li{display:flex;flex:0 1 214px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;margin:0;padding:18px 16px 16px;background:var(--eggshell);border:1.5px solid var(--tea-green);border-radius:20px;transition:border-color .2s,transform .2s;cursor:default}
+.tile:hover,.tile:focus-visible,.tile.open{border-color:var(--tropical-teal);transform:translateY(-2px)}
+.tile:focus-visible{outline:3px solid var(--tropical-teal);outline-offset:2px}
+/* fixed-size picture box: every caption lands on the same line */
+.tart{position:relative;width:100%;aspect-ratio:4/5;flex:none}
+.tart img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .25s}
+.tart.photo img{object-fit:cover;border-radius:12px}
+/* notes revealed on hover, keyboard focus or tap */
+.peek{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:12px;border-radius:12px;background:rgba(250,243,221,.93);text-align:center;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;pointer-events:none}
+.peek b{font:600 13px var(--sans);color:var(--tropical-teal);margin-bottom:6px}
+.peek span{font:700 clamp(17px,1.6vw,21px)/1.22 var(--serif);color:var(--ink)}
+.tile:hover .peek,.tile:focus-visible .peek,.tile.open .peek{opacity:1;transform:none}
+.tile:hover .tart img,.tile:focus-visible .tart img,.tile.open .tart img{opacity:.35}
+.tile figcaption{margin-top:auto;padding-top:12px;border-top:1px solid var(--tea-green);width:100%;text-align:center;font:600 15px/1.3 var(--sans);color:var(--blue-slate)}
+.tart + figcaption{margin-top:14px}
+@media (max-width:600px){.grid li{flex:0 0 calc(50% - 7px)}.tile{padding:12px 10px}.tile figcaption{font-size:14px}.peek span{font-size:16px}.top .btn{width:100%}}
+</style>
+<div id="home">
+  <header class="top">
+    <div>
+      <h1>Which scents feel like you?</h1>
+      <p>Every perfume unfolds in top, heart and base notes. Answer four short questions and we'll match you to a scent family for each layer, so you can test a few bottles instead of a whole counter.</p>
+    </div>
+    <button class="btn" type="button" id="start">Find your scent</button>
+  </header>
+  <main><ul class="grid" id="grid" aria-label="Scent families"></ul></main>
+</div>
+
+<!-- ============ QUIZ + RESULT ============ -->
+<style>
+.app{min-height:100vh;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.art{background:var(--panel);display:flex;align-items:center;justify-content:center;padding:48px;position:sticky;top:0;height:100vh}
+.art img{max-width:100%;max-height:78vh;object-fit:contain}
+.art.photo img{width:100%;height:auto;max-height:70vh;object-fit:cover;border-radius:16px}
+.main{display:flex;flex-direction:column;min-height:100vh;padding:48px max(24px,6vw) 0}
+.inner{width:100%;max-width:660px;margin:0 auto;flex:1}
+.inner h2:focus{outline:none}
+.brand{border:0;background:none;padding:0;color:var(--blue-slate);font:600 15px var(--sans);margin-bottom:28px;min-height:44px}
+.brand:hover{color:var(--ink);text-decoration:underline}
+.bars{display:flex;gap:6px;margin-bottom:26px}.bars i{flex:1;height:4px;border-radius:2px;background:var(--tea-green)}.bars i.on{background:var(--tropical-teal)}
+.step{margin:0 0 8px;font:600 14px var(--sans);color:var(--blue-slate)}
+.inner h2{margin:0;font:700 clamp(32px,4.2vw,46px)/1.08 var(--serif);text-wrap:balance}
+.lede{margin:12px 0 0;font-size:17px;color:var(--blue-slate)}
+.filter{display:block;width:100%;margin-top:22px;min-height:46px;padding:0 16px;border-radius:23px;border:1.5px solid var(--tea-green);background:#fffaf0;color:var(--ink);font:400 16px var(--sans)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--muted-teal);background:transparent;color:var(--ink);font:500 15px var(--sans);transition:background .15s}
+.chip:hover{background:#f0ecd4}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--eggshell);font-weight:600}
+.chip[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.empty{margin-top:16px;color:var(--blue-slate)}
+.count{display:flex;justify-content:space-between;gap:12px;font:600 14px var(--sans);margin-top:24px}
+.meter{height:6px;border-radius:3px;background:var(--tea-green);margin:8px 0 0;overflow:hidden}.meter i{display:block;height:100%;background:var(--tropical-teal);transition:width .2s}
+.foot{position:sticky;bottom:0;display:flex;gap:12px;align-items:center;padding:18px 0 24px;background:var(--eggshell);border-top:1px solid var(--tea-green);margin-top:32px}
+.foot .grow{flex:1}
+.foot.static{position:static}
+@media (max-width:860px){.app{grid-template-columns:1fr}.art{position:static;height:auto;padding:24px}.art img,.art.photo img{max-height:220px;width:auto}.main{min-height:0;padding-top:24px}}
+</style>
+<div class="app" id="app" hidden>
+  <div class="art" id="art"><img id="artimg" alt=""></div>
+  <main class="main">
+    <div class="inner" id="view"></div>
+    <div class="foot" id="foot"></div>
+  </main>
+</div>
+
+<!-- result-only styles -->
+<style>
+.traits{margin:14px 0 0;font-size:18px}
+.sec{margin-top:34px}
+.sec h3{margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--blue-slate);font:700 15px var(--sans)}
+table.sum{width:100%;border-collapse:collapse}
+.sum th{white-space:nowrap}
+.sum th,.sum td{padding:11px 0;border-bottom:1px solid var(--tea-green);text-align:left;font-weight:500;vertical-align:top}
+.sum td{text-align:right;font-weight:700;padding-left:16px}
+.notes{list-style:none;margin:0;padding:0}
+.notes li{padding:12px 0;border-bottom:1px solid var(--tea-green)}
+.notes strong{display:block;font:700 22px/1.2 var(--serif)}
+.notes span{display:block;margin-top:2px;color:var(--blue-slate);font-size:15px}
+.accord{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.accord li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:center;padding:12px;border:1.5px solid var(--tea-green);border-radius:16px}
+.accord .th{width:72px;height:72px;display:flex;align-items:center;justify-content:center}
+.accord .th img{max-width:100%;max-height:100%;object-fit:contain}
+.accord .th.photo img{width:72px;height:72px;object-fit:cover;border-radius:10px}
+.accord b{display:block;font:600 14px var(--sans);color:var(--blue-slate)}
+.accord strong{display:block;font:700 21px/1.2 var(--serif)}
+.accord span{display:block;font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border-radius:17px;background:var(--tea-green);font:500 14px var(--sans)}
+.note{margin:10px 0 0;color:var(--blue-slate);font-size:14px}
+</style>
+
+<script>
+{
+const D = [{"name": "Soft Floral", "img": "perfume-softfloral-peony.png", "layer": "heart", "notes": [["Peony", "Fresh, dewy, softly sweet, rosy, delicate and slightly fruity"], ["Violet", "Powdery, sweet, delicate, slightly woody and reminiscent of violet candies"], ["Iris", "Powdery, velvety, earthy, buttery and reminiscent of cosmetic powder"], ["Lilac", "Sweet, fresh, green, airy and reminiscent of spring blossoms"], ["Freesia", "Light, fresh, crisp, floral, slightly peppery and citrusy"], ["Heliotrope", "Powdery, almond-like, vanilla-sweet, creamy and slightly marzipan-like"]], "sign": "♎ Libra", "personality": ["Elegant", "graceful", "romantic", "harmonious"], "quirks": ["Diplomatic", "aesthetically obsessive", "socially perceptive", "conflict-avoidant", "quietly competitive", "indecisive", "romanticizes everything", "collects beautiful things"], "perceive": ["Elegant", "graceful", "romantic", "harmonious", "Diplomatic", "aesthetically obsessive", "socially perceptive", "conflict-avoidant", "quietly competitive", "indecisive", "romanticizes everything", "collects beautiful things"], "ritual": ["Reading", "skincare", "tea", "quiet mornings", "Flower arranging", "bathing", "journaling", "dressing slowly"], "feel": ["Gentle", "intimate", "Romantic", "ceremonial"], "flavor": ["Rosewater", "violet candies", "lavender shortbread", "elderflower cordial", "chamomile tea", "lychee"], "season": "Spring", "time": "Morning, afternoon, evening, night", "climate": "Cool temperate", "why": "Delicate, intimate atmosphere"}, {"name": "Floral", "img": "perfume-floral-jasmine.png", "layer": "heart", "notes": [["Rose", "Rich, romantic, fresh, sweet, dewy and sometimes spicy or honey-like"], ["Jasmine", "Intoxicating, sweet, creamy, heady, fruity and sometimes indolic (almost animalic)"], ["Water lily", "Watery, delicate, clean, fresh, green and subtly floral"], ["Daisy", "Soft, fresh, green, clean, mildly sweet and gently floral"], ["Orchid", "Creamy, exotic, velvety, subtly sweet and sometimes vanilla-like"]], "sign": "♉ Taurus", "personality": ["Sensual", "grounded", "affectionate", "beauty-loving"], "quirks": ["Fiercely loyal", "stubborn", "sensual", "comfort-seeking", "quietly possessive", "dependable", "patient", "resistant to being rushed", "appreciates the finer things"], "perceive": ["Sensual", "grounded", "affectionate", "beauty-loving", "Fiercely loyal", "stubborn", "comfort-seeking", "quietly possessive", "dependable", "patient", "resistant to being rushed", "appreciates the finer things"], "ritual": ["Flower arranging", "bathing", "journaling", "dressing slowly", "Reading", "skincare", "tea", "quiet mornings"], "feel": ["Romantic", "ceremonial", "Gentle", "intimate"], "flavor": ["Rose jam", "jasmine tea", "hibiscus", "orange blossom honey", "violet syrup", "cherry blossom mochi"], "season": "Spring", "time": "Afternoon", "climate": "Temperate, spring-like", "why": "Flowering gardens and mild air"}, {"name": "Fruity", "img": "perfume-fruity-cranberry.png", "layer": "top", "notes": [["Cranberry", "Tart, sharp, juicy, tangy and slightly bitter"], ["Passion fruit", "Tropical, intensely fruity, juicy, sweet-tart and tangy"], ["Cherry", "Sweet, juicy, syrupy, sometimes tart and reminiscent of almond or cherry liqueur"], ["Olive", "Green, briny, savory, slightly bitter and herbal"], ["Acai berry", "Dark, tart, earthy, fruity and slightly wine-like"]], "sign": "♊ Gemini", "personality": ["Playful", "spontaneous", "flirtatious", "youthful"], "quirks": ["Playful", "mischievous", "flirtatious", "socially adaptable", "irreverent", "unpredictable", "easily distracted", "collects experiences", "has an unusual sense of humor"], "perceive": ["Playful", "spontaneous", "flirtatious", "youthful", "mischievous", "socially adaptable", "irreverent", "unpredictable", "easily distracted", "collects experiences", "has an unusual sense of humor"], "ritual": ["Cooking", "entertaining", "collecting flowers"], "feel": ["Playful", "sociable"], "flavor": ["Cranberry", "passion fruit", "cherry", "olive", "açai berry", "raspberry", "peach", "pear"], "season": "Spring", "time": "Afternoon", "climate": "Mediterranean", "why": "Fruit orchards and warm afternoons"}, {"name": "Floral Amber", "img": "perfume-floralamber-orangeblossom.png", "layer": "heart", "notes": [["Orange blossom", "Sweet, citrusy, honeyed, delicate and slightly green"], ["Ylang-ylang", "Rich, exotic, creamy, sweet, banana-like and slightly spicy"], ["Tuberose", "Intense, creamy, white-floral, buttery, sweet and sometimes earthy"], ["Gardenia", "Creamy, lush, white-floral, sweet, velvety and slightly green"], ["Vanilla", "Sweet, warm, creamy, soft, milky and reminiscent of baked desserts"]], "sign": "♌ Leo", "personality": ["Radiant", "charismatic", "warm", "theatrical"], "quirks": ["Fiercely loyal", "protective", "generous", "prideful", "theatrical", "secretly sensitive to criticism", "enthusiastic", "wants to be appreciated", "has a soft spot for underdogs"], "perceive": ["Radiant", "charismatic", "warm", "theatrical", "Fiercely loyal", "protective", "generous", "prideful", "secretly sensitive to criticism", "enthusiastic", "wants to be appreciated", "has a soft spot for underdogs"], "ritual": ["Evening dressing", "candlelight", "slow dining"], "feel": ["Sensual", "expressive"], "flavor": ["Orange blossom honey", "saffron cake", "spiced apricot", "rose pistachio pastries", "honey baklava"], "season": "Spring", "time": "Night", "climate": "Tropical evenings", "why": "Lushness and warmth"}, {"name": "Soft Amber", "img": "perfume-softamber-tobacco.png", "layer": "base", "notes": [["Vanilla", "Sweet, warm, creamy, soft, milky and reminiscent of baked desserts"], ["Tonka bean", "Warm, sweet, almond-like, vanilla-like, powdery and reminiscent of toasted hay"], ["Benzoin", "Sweet, balsamic, vanilla-like, resinous, warm and reminiscent of caramel"], ["Almond", "Nutty, creamy, sweet, marzipan-like and slightly powdery"], ["Musk", "Soft, clean, warm, skin-like, powdery and sometimes subtly animalic"], ["Tobacco", "Sweet, dry, earthy, leathery, smoky and reminiscent of cured tobacco leaves"]], "sign": "♋ Cancer", "personality": ["Nurturing", "sentimental", "intimate", "protective"], "quirks": ["Sentimental", "emotionally perceptive", "nostalgic", "protective", "intuitive", "quietly suspicious", "sentimental hoarder", "remembers tiny details about people"], "perceive": ["Nurturing", "sentimental", "intimate", "protective", "emotionally perceptive", "nostalgic", "intuitive", "quietly suspicious", "sentimental hoarder", "remembers tiny details about people"], "ritual": ["Meditation", "evening tea", "reading"], "feel": ["Comforting", "reflective"], "flavor": ["Vanilla", "almond", "marzipan", "crème brûlée", "tonka bean", "rice pudding"], "season": "Winter", "time": "Night", "climate": "Cool temperate", "why": "Cozy, enveloping atmosphere"}, {"name": "Amber", "img": "perfume-amber-cinnamon.png", "layer": "base", "notes": [["Amber resin", "Warm, rich, sweet, balsamic, powdery and resinous"], ["Labdanum", "Leathery, ambery, musky, resinous, sweet and slightly animalic"], ["Myrrh", "Warm, balsamic, medicinal, woody, smoky and slightly bitter"], ["Frankincense", "Incense-like, fresh, citrusy, resinous, woody and slightly peppery"], ["Cinnamon", "Sweet, warm, spicy, woody and reminiscent of baking spices"], ["Clove", "Strongly spicy, warm, sweet, pungent and slightly medicinal"]], "sign": "♏ Scorpio", "personality": ["Magnetic", "mysterious", "intense", "sensual"], "quirks": ["Discerning", "secretive", "psychologically curious", "strategic", "intensely loyal", "investigative", "distrustful of superficiality", "fascinated by the taboo"], "perceive": ["Magnetic", "mysterious", "intense", "sensual", "Discerning", "secretive", "psychologically curious", "strategic", "intensely loyal", "investigative", "distrustful of superficiality", "fascinated by the taboo"], "ritual": ["Incense", "elaborate bathing", "evening rituals"], "feel": ["Mysterious", "immersive"], "flavor": ["Cinnamon", "clove", "dark chocolate", "caramelized dates", "gingerbread", "black tea", "spiced honey"], "season": "Winter", "time": "Night", "climate": "Arid, warm", "why": "Resin, spice and dry heat"}, {"name": "Woody Amber", "img": "perfume-woodyamber-patchouli.png", "layer": "base", "notes": [["Sandalwood", "Creamy, smooth, warm, milky, soft, woody and slightly sweet"], ["Oud", "Deep, dark, woody, smoky, leathery, earthy and sometimes animalic"], ["Patchouli", "Earthy, damp, woody, musky, slightly sweet and reminiscent of dark soil"], ["Cedarwood", "Dry, clean, pencil-shaving-like, woody, crisp and slightly smoky"], ["Amber", "Warm, sweet, rich, resinous, balsamic and sometimes vanilla-like"], ["Incense", "Smoky, resinous, dry, meditative, woody and slightly mineral"]], "sign": "⛎ Ophiuchus", "personality": ["Unconventional", "transformative", "complex", "alchemical"], "quirks": ["Nonconformist", "inquisitive", "unconventional", "self-reinventing", "healing-oriented", "contradictory", "drawn to forbidden knowledge", "fascinated by transformation"], "perceive": ["Unconventional", "transformative", "complex", "alchemical", "Nonconformist", "inquisitive", "self-reinventing", "healing-oriented", "contradictory", "drawn to forbidden knowledge", "fascinated by transformation"], "ritual": ["Fireside reading", "meditation", "contemplative walks"], "feel": ["Grounded", "introspective"], "flavor": ["Smoked vanilla", "toasted coconut", "black cardamom", "roasted nuts", "dark chocolate", "spiced chai"], "season": "Winter", "time": "Afternoon", "climate": "Continental", "why": "Forests, changing seasons"}, {"name": "Woods", "img": "perfume-woods-cedarwood.png", "layer": "base", "notes": [["Cedarwood", "Dry, crisp, woody, clean and reminiscent of freshly sharpened pencils"], ["Sandalwood", "Creamy, milky, smooth, warm, soft and subtly sweet"], ["Vetiver", "Earthy, grassy, smoky, dry, woody and sometimes citrus-like"], ["Cypress", "Fresh, green, woody, aromatic, slightly resinous and reminiscent of evergreen trees"], ["Pine", "Sharp, fresh, green, resinous, crisp and reminiscent of a forest"], ["Cashmere wood", "Soft, warm, musky, smooth, slightly sweet and velvety"]], "sign": "♑ Capricorn", "personality": ["Disciplined", "dependable", "ambitious", "sophisticated"], "quirks": ["Self-disciplined", "resourceful", "dry-humored", "pragmatic", "quietly ambitious", "suspicious of shortcuts", "old-souled", "enjoys being underestimated"], "perceive": ["Disciplined", "dependable", "ambitious", "sophisticated", "Self-disciplined", "resourceful", "dry-humored", "pragmatic", "quietly ambitious", "suspicious of shortcuts", "old-souled", "enjoys being underestimated"], "ritual": ["Woodworking", "gardening", "hiking"], "feel": ["Practical", "earthy"], "flavor": ["Cedar-smoked cheese", "toasted walnuts", "roasted chestnuts", "black tea", "birch syrup", "earthy mushrooms"], "season": "Autumn", "time": "Evening", "climate": "Boreal, temperate", "why": "Evergreen forests and cool earth"}, {"name": "Mossy Woods", "img": "perfume-mossywoods-fern.png", "layer": "base", "notes": [["Oakmoss", "Damp, earthy, mossy, green, woody and reminiscent of a forest floor"], ["Tree moss", "Earthy, damp, green, woody, mineral and forest-like"], ["Patchouli", "Deep, earthy, woody, musky, slightly sweet and reminiscent of damp soil"], ["Vetiver", "Dry, smoky, grassy, earthy, woody and slightly bitter"], ["Forest floor", "Damp leaves, wet soil, decomposing wood, mushrooms and cool greenery"], ["Fern", "Fresh, green, leafy, damp, slightly earthy and reminiscent of shaded woodland"]], "sign": "♍ Virgo", "personality": ["Analytical", "understated", "observant", "earthy"], "quirks": ["Hyper-observant", "particular", "analytical", "quietly eccentric", "problem-solving obsessed", "skeptical", "resourceful", "notices inconsistencies nobody else catches"], "perceive": ["Analytical", "understated", "observant", "earthy", "Hyper-observant", "particular", "quietly eccentric", "problem-solving obsessed", "skeptical", "resourceful", "notices inconsistencies nobody else catches"], "ritual": ["Forest walks", "collecting natural objects", "outdoor journaling"], "feel": ["Quiet", "contemplative"], "flavor": ["Forest berries", "wild mushrooms", "green tea", "walnuts", "black truffle", "earthy root vegetables"], "season": "Autumn", "time": "Afternoon", "climate": "Humid temperate", "why": "Moss, damp soil and woodland"}, {"name": "Dry Woods", "img": "perfume-drywoods-birch.jpg", "layer": "base", "notes": [["Birch", "Dry, smoky, leathery, woody and reminiscent of burning wood or birch bark"], ["Cedarwood", "Dry, sharp, clean, woody and pencil-shaving-like"], ["Tobacco", "Dry, sweet, leathery, smoky, earthy and reminiscent of cured tobacco leaves"], ["Leather", "Dry, rich, smoky, animalic, warm and reminiscent of worn leather"], ["Smoked wood", "Charred, dry, smoky, resinous, earthy and reminiscent of a wood fire"], ["Guaiac wood", "Smoky, creamy, woody, balsamic, slightly rosy and reminiscent of burning wood"]], "sign": "♈ Aries", "personality": ["Independent", "bold", "assertive", "unapologetic"], "quirks": ["Impulsive", "courageous", "competitive", "blunt", "adventurous", "impatient", "protective", "easily excited by a challenge", "would rather fail than wonder what if"], "perceive": ["Independent", "bold", "assertive", "unapologetic", "Impulsive", "courageous", "competitive", "blunt", "adventurous", "impatient", "protective", "easily excited by a challenge", "would rather fail than wonder what if"], "ritual": ["Minimalist routines", "writing", "solitary walks"], "feel": ["Restrained", "independent"], "flavor": ["Smoked paprika", "black pepper", "tobacco leaf", "charred wood", "roasted coffee", "dark cacao"], "season": "Autumn", "time": "Afternoon", "climate": "Arid, continental", "why": "Dry timber, sun and mineral landscapes"}, {"name": "Citrus", "img": "perfume-citrus-orange.png", "layer": "top", "notes": [["Mandarin orange", "Sweet, juicy, bright, fresh and gently tangy"], ["Lemon", "Sharp, tart, zesty, bright, clean and freshly squeezed"], ["Lime", "Tart, sharp, green, crisp, slightly bitter and refreshing"], ["Tangerine", "Sweet, juicy, bright, fruity and softer than lemon"], ["Bergamot", "Fresh, sparkling, citrusy, slightly floral, bitter and subtly aromatic"], ["Grapefruit", "Tart, juicy, zesty, bitter, refreshing and slightly sweet"]], "sign": "♊ Gemini", "personality": ["Quick-witted", "lively", "curious", "communicative"], "quirks": ["Quick-witted", "intellectually restless", "curious", "observant", "argumentative for sport", "easily bored", "collects obscure facts", "mentally multitasks"], "perceive": ["Quick-witted", "lively", "curious", "communicative", "intellectually restless", "observant", "argumentative for sport", "easily bored", "collects obscure facts", "mentally multitasks"], "ritual": ["Morning routines", "cooking", "outdoor breakfasts"], "feel": ["Bright", "energetic"], "flavor": ["Mandarin", "lemon", "lime", "tangerine", "bergamot", "grapefruit", "yuzu", "citron"], "season": "Summer", "time": "Morning", "climate": "Mediterranean, subtropical", "why": "Citrus groves and sunshine"}, {"name": "Water", "img": "perfume-water-rainwater.jpg", "layer": "top", "notes": [["Water", "Clean, neutral, transparent, cool and airy"], ["Rain water", "Fresh, mineral, clean, cool, damp and reminiscent of wet pavement"], ["Sea water", "Salty, mineral, marine, briny and reminiscent of ocean spray"], ["Ocean breeze", "Fresh, airy, salty, cool and slightly mineral"], ["Mineral water", "Crisp, cool, clean, stony and subtly metallic"]], "sign": "♓ Pisces", "personality": ["Dreamy", "intuitive", "imaginative", "emotionally fluid"], "quirks": ["Imaginative", "escapist", "empathetic", "whimsical", "impressionable", "unconventional", "emotionally absorbent", "daydreams in elaborate detail"], "perceive": ["Dreamy", "intuitive", "imaginative", "emotionally fluid", "escapist", "empathetic", "whimsical", "impressionable", "unconventional", "emotionally absorbent", "daydreams in elaborate detail"], "ritual": ["Swimming", "seaside walks", "bathing", "Gardening", "herbal tea", "nature walks"], "feel": ["Fluid", "peaceful", "Restorative", "curious"], "flavor": ["Coconut water", "cucumber", "watermelon", "sea salt", "aloe", "mint water", "chilled melon"], "season": "Summer", "time": "Morning", "climate": "Coastal, maritime", "why": "Sea air and aquatic environments"}, {"name": "Green", "img": "perfume-green-leaf.png", "layer": "top", "notes": [["Galbanum", "Intensely green, bitter, sharp, resinous and reminiscent of crushed stems"], ["Cut grass", "Fresh, green, sweet, sharp and reminiscent of freshly mown lawns"], ["Violet leaf", "Green, watery, crisp, slightly metallic and reminiscent of cucumber"], ["Tomato leaf", "Sharp, green, herbal, earthy and reminiscent of a freshly crushed tomato stem"], ["Green tea", "Fresh, grassy, delicate, slightly bitter, vegetal and subtly sweet"], ["Crushed leaves", "Green, earthy, damp, fresh, herbal and slightly bitter"]], "sign": "♒ Aquarius", "personality": ["Unconventional", "intellectual", "eccentric", "independent"], "quirks": ["Eccentric", "independent", "intellectually rebellious", "unconventional", "socially curious but emotionally detached", "future-oriented", "contrarian", "fascinated by obscure subjects"], "perceive": ["Unconventional", "intellectual", "eccentric", "independent", "intellectually rebellious", "socially curious but emotionally detached", "future-oriented", "contrarian", "fascinated by obscure subjects"], "ritual": ["Gardening", "herbal tea", "nature walks", "Swimming", "seaside walks", "bathing"], "feel": ["Restorative", "curious", "Fluid", "peaceful"], "flavor": ["Basil", "mint", "green tea", "matcha", "cucumber", "green apple", "fresh peas", "arugula"], "season": "Summer", "time": "Morning", "climate": "Temperate, humid", "why": "Leaves, rain and growing vegetation"}, {"name": "Fresh", "img": "perfume-fresh-sage.png", "layer": "top", "notes": [["Linen", "Clean, airy, soft, powdery and reminiscent of freshly washed sheets"], ["Cotton", "Soft, clean, fluffy, lightly powdery and comforting"], ["Lavender", "Herbal, floral, fresh, aromatic, slightly sweet and calming"], ["Rosemary", "Sharp, herbal, woody, aromatic, fresh and slightly medicinal"], ["Mint", "Cool, crisp, refreshing, green, sweet and slightly mentholated"], ["Sage", "Herbal, dry, earthy, aromatic, slightly peppery and woody"], ["Clean musk", "Freshly showered skin, soft laundry, warm cotton and subtle powder"]], "sign": "♐ Sagittarius", "personality": ["Adventurous", "curious", "outdoorsy", "independent"], "quirks": ["Bluntly honest", "restless", "philosophical", "adventurous", "irreverent", "optimistic", "culturally curious", "allergic to micromanagement", "collects stories rather than possessions"], "perceive": ["Adventurous", "curious", "outdoorsy", "independent", "Bluntly honest", "restless", "philosophical", "irreverent", "optimistic", "culturally curious", "allergic to micromanagement", "collects stories rather than possessions"], "ritual": ["Open-window mornings", "linen care", "movement"], "feel": ["Clean", "uncomplicated"], "flavor": ["Linen-inspired cotton candy", "clean mint", "lemon sorbet", "iced tea", "fresh cucumber", "sparkling water"], "season": "Summer", "time": "Evening", "climate": "Coastal, alpine", "why": "Open air, coolness and clarity"}];
+
+const Q = [
+  {key:'perceive', q:'How do you want to be perceived?', max:5, filter:true, img:'perfume-softfloral-peony.png',
+   hint:'Choose up to 5 traits that sound like the person you want people to meet.'},
+  {key:'ritual', q:'What ritual will you do?', max:3, img:'perfume-fresh-sage.png',
+   hint:'Choose up to 3 things you would happily make time for.'},
+  {key:'feel', q:'How do you feel?', max:3, img:'perfume-floralamber-orangeblossom.png',
+   hint:'Choose up to 3 moods you want to be wrapped in.'},
+  {key:'flavor', q:'What smells good to you?', max:5, filter:true, img:'perfume-citrus-orange.png',
+   hint:'Choose up to 5 foods or flavors you could breathe in all day.'}
+];
+const LAYERS = [['top','Top notes','The first impression, gone within the hour'],
+                ['heart','Heart notes','The character that settles in after'],
+                ['base','Base notes','What lingers on skin and clothes']];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const low = s => s.toLowerCase();
+const isPhoto = f => f.img.endsWith('.jpg');
+
+// option lists: every distinct value across families, alphabetical
+const OPTS = {}, DF = {};
+for (const {key} of Q) {
+  const m = new Map();
+  for (const f of D) for (const v of f[key]) { const k = low(v); if (!m.has(k)) m.set(k, cap(v)); DF[key+'|'+k] = (DF[key+'|'+k]||0) + 1; }
+  OPTS[key] = [...m.entries()].sort((a,b) => a[1].localeCompare(b[1]));
+}
+
+let step = 0, filterText = '';
+const sel = {perceive:[], ritual:[], feel:[], flavor:[]};
+
+// ---------- home tiles
+const gridEl = document.getElementById('grid');
+gridEl.innerHTML = D.map(f => `<li><figure class="tile" tabindex="0" aria-label="${esc(low(f.name))} scents. Notes: ${esc(f.notes.map(n => low(n[0])).join(', '))}">
+  <div class="tart${isPhoto(f)?' photo':''}"><img src="images/${esc(f.img)}" alt="" loading="lazy">
+    <div class="peek" aria-hidden="true"><b>Notes</b>${f.notes.map(n => `<span>${esc(n[0])}</span>`).join('')}</div></div>
+  <figcaption aria-hidden="true">${esc(low(f.name))} scents</figcaption></figure></li>`).join('');
+// tap to show notes on touch screens; tapping another tile closes the last one
+gridEl.addEventListener('click', e => {
+  const t = e.target.closest('.tile'); if (!t) return;
+  for (const o of gridEl.querySelectorAll('.tile.open')) if (o !== t) o.classList.remove('open');
+  t.classList.toggle('open');
+});
+
+const home = document.getElementById('home'), app = document.getElementById('app');
+const view = document.getElementById('view'), foot = document.getElementById('foot');
+const art = document.getElementById('art'), artimg = document.getElementById('artimg');
+
+function setArt(file, alt) {
+  artimg.src = 'images/' + file; artimg.alt = alt || '';
+  art.classList.toggle('photo', file.endsWith('.jpg'));
+}
+function show(which) {
+  home.hidden = which !== 'home'; app.hidden = which === 'home';
+  window.scrollTo(0, 0);
+}
+
+// ---------- scoring: each question weighs the same; a pick shared by many families counts less
+function scoreAll() {
+  return D.map((f, i) => {
+    let s = 0; const hits = [];
+    for (const {key} of Q) {
+      const mine = new Set(f[key].map(low));
+      let part = 0;
+      for (const k of sel[key]) if (mine.has(k)) { part += 1 / DF[key+'|'+k]; hits.push(OPTS[key].find(o => o[0] === k)[1]); }
+      s += part / Math.max(1, sel[key].length);
+    }
+    return {f, i, s, hits};
+  }).sort((a, b) => b.s - a.s || b.hits.length - a.hits.length || a.i - b.i);
+}
+
+// ---------- quiz step
+function renderStep(focus) {
+  const q = Q[step], picked = sel[q.key], full = picked.length >= q.max;
+  setArt(q.img); foot.classList.remove('static');
+  const list = OPTS[q.key].filter(([k, label]) => !filterText || low(label).includes(low(filterText)) || picked.includes(k));
+  view.innerHTML = `
+    <button class="brand" type="button" data-home>Scent families</button>
+    <div class="bars" aria-hidden="true">${Q.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>
+    <p class="step">Question ${step + 1} of ${Q.length}</p>
+    <h2 tabindex="-1">${esc(q.q)}</h2>
+    <p class="lede">${esc(q.hint)}</p>
+    ${q.filter ? `<input class="filter" id="flt" type="search" aria-label="Filter options" placeholder="Filter ${OPTS[q.key].length} options" value="${esc(filterText)}" autocomplete="off">` : ''}
+    <div class="chips" role="group" aria-label="${esc(q.q)}">${list.map(([k, label]) => {
+      const on = picked.includes(k);
+      return `<button type="button" class="chip" data-k="${esc(k)}" aria-pressed="${on}"${!on && full ? ' aria-disabled="true"' : ''}>${esc(label)}</button>`;
+    }).join('')}</div>
+    ${list.length ? '' : '<p class="empty">Nothing matches that filter.</p>'}
+    <div class="count"><span>${picked.length} of ${q.max} chosen</span><span>${full ? 'Deselect one to choose another' : ''}</span></div>
+    <div class="meter"><i style="width:${picked.length / q.max * 100}%"></i></div>`;
+  foot.innerHTML = `
+    <button class="btn ghost" type="button" data-back>Back</button>
+    <button class="btn grow" type="button" data-next${picked.length ? '' : ' disabled'}>${step === Q.length - 1 ? 'See my scent' : 'Next'}</button>`;
+  if (focus === 'filter') { const f = document.getElementById('flt'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+  else if (focus) view.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus();
+  else view.querySelector('h2').focus({preventScroll: true});
+}
+
+// ---------- result
+function renderResult() {
+  const ranked = scoreAll(), top = ranked[0], f = top.f;
+  setArt(f.img, f.name); foot.classList.add('static');
+  const bestR = layer => ranked.find(r => r.f.layer === layer);
+  view.innerHTML = `
+    <button class="brand" type="button" data-home>Scent families</button>
+    <div class="bars" aria-hidden="true">${Q.map(() => '<i class="on"></i>').join('')}</div>
+    <p class="step">Your scent family</p>
+    <h2 tabindex="-1">${esc(f.name)} scents</h2>
+    <p class="traits">Show that you are ${esc([...new Set([...f.personality, ...f.quirks.slice(0, 4)].map(low))].join(', '))}.</p>
+
+    <section class="sec"><h3>Your accord</h3>
+      <ul class="accord">${LAYERS.map(([k, label]) => { const r = bestR(k), b = r.f; return `<li>
+        <div class="th${isPhoto(b) ? ' photo' : ''}"><img src="images/${esc(b.img)}" alt=""></div>
+        <div><b>${label}</b><strong>${esc(b.name)}</strong><span>${esc(b.notes.slice(0, 3).map(n => n[0]).join(', '))}</span>${r.s ? '' : '<span class="note">Your answers didn\'t lean anywhere here, so this is a gentle place to start.</span>'}</div></li>`; }).join('')}
+      </ul>
+      <p class="note">Top notes are your first impression, heart notes the character that settles in, base notes what lingers.</p>
+    </section>
+
+    <section class="sec"><h3>Notes to look for</h3>
+      <ul class="notes">${f.notes.map(([n, d]) => `<li><strong>${esc(n)}</strong><span>${esc(d)}</span></li>`).join('')}</ul>
+    </section>
+
+    <section class="sec"><h3>When it suits you</h3>
+      <table class="sum"><tbody>
+        <tr><th>Season</th><td>${esc(f.season)}</td></tr>
+        <tr><th>Time of day</th><td>${esc(f.time)}</td></tr>
+        ${f.climate ? `<tr><th>Climate</th><td>${esc(f.climate)}</td></tr><tr><th>Why it fits</th><td>${esc(f.why)}</td></tr>` : ''}
+        <tr><th>Rituals</th><td>${esc(cap(f.ritual.map(low).join(', ')))}</td></tr>
+        <tr><th>Flavors</th><td>${esc(f.flavor.slice(0, 5).join(', '))}</td></tr>
+      </tbody></table>
+    </section>
+
+    <section class="sec"><h3>What led you here</h3>
+      ${top.hits.length ? `<div class="tags">${top.hits.map(h => `<span class="tag">${esc(h)}</span>`).join('')}</div>`
+        : '<p class="note">Your picks were spread evenly across families, so this is our closest match.</p>'}
+    </section>`;
+  foot.innerHTML = `
+    <button class="btn ghost" type="button" data-home>All scent families</button>
+    <button class="btn grow" type="button" data-retake>Retake the quiz</button>`;
+  view.querySelector('h2').focus({preventScroll: true});
+}
+
+// ---------- events
+document.getElementById('start').addEventListener('click', () => { step = 0; filterText = ''; show('app'); renderStep(); });
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t || home.contains(t)) return;
+  if (t.dataset.home !== undefined) { show('home'); return; }
+  if (t.dataset.retake !== undefined) { for (const k in sel) sel[k] = []; step = 0; filterText = ''; window.scrollTo(0, 0); renderStep(); return; }
+  if (t.dataset.back !== undefined) { filterText = ''; if (step === 0) show('home'); else { step--; renderStep(); } return; }
+  if (t.dataset.next !== undefined) { filterText = ''; window.scrollTo(0, 0); if (step < Q.length - 1) { step++; renderStep(); } else renderResult(); return; }
+  if (t.dataset.k !== undefined) {
+    const q = Q[step], arr = sel[q.key], k = t.dataset.k, i = arr.indexOf(k);
+    if (i >= 0) arr.splice(i, 1); else if (arr.length < q.max) arr.push(k); else return;
+    renderStep(k);
+  }
+});
+document.addEventListener('input', e => { if (e.target.id === 'flt') { filterText = e.target.value; renderStep('filter'); } });
+}
+</script>
+</body>
+</html>
